@@ -79,6 +79,10 @@ def _arm_watchdog(seconds: float) -> None:
 
 
 def _disarm_watchdog() -> None:
+    """Called before every deadline raise too: the timer still armed would fire
+    a second time inside the caller's except block and kill the line that logs
+    the abandoned run — the dashboard then shows it as running forever
+    (wiki_lint, 2026-11-23)."""
     signal.setitimer(signal.ITIMER_REAL, 0)
 
 
@@ -123,6 +127,7 @@ def check(what: str) -> None:
     """Raise BudgetExceeded if the run's wall clock is already spent."""
     left = remaining()
     if left is not None and left <= 0:
+        _disarm_watchdog()
         raise BudgetExceeded(f"run budget exhausted before {what}")
 
 
@@ -141,6 +146,7 @@ def before_retry(delay: float, reason: str) -> None:
 
     left = remaining()
     if left is not None and delay >= left:
+        _disarm_watchdog()
         raise BudgetExceeded(
             f"run budget has {left:.0f}s left, less than the {delay:.0f}s "
             f"backoff before the next attempt ({reason})"

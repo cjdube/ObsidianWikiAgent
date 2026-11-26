@@ -60,6 +60,17 @@ def test_watchdog_is_disarmed_by_reset():
     time.sleep(0.2)  # must not raise
 
 
+def test_a_deadline_raise_disarms_the_watchdog():
+    """2026-11-23: before_retry raised with the deadline spent, then the timer
+    fired inside wiki_lint's except block and the 'abandoned' line was lost."""
+    budget.start_run(0.2)
+    try:
+        budget.before_retry(9.0, "ReadTimeout from model API")
+        assert False, "expected BudgetExceeded"
+    except budget.BudgetExceeded:
+        time.sleep(0.4)  # the caller logs here; the timer must not fire again
+
+
 def test_clamp_timeout_shortens_to_remaining():
     budget.start_run(5)
     assert budget.clamp_timeout(600) == 5
