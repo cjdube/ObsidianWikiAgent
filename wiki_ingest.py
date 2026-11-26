@@ -407,7 +407,12 @@ def _bind_dated_page(vault_path: str, filename: str, pages: list[dict]) -> list[
     """
     stem = Path(filename).stem
     dated = _DATED_SOURCE.search(stem)
+    target = re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-")
     if not dated or any(_letters(p["name"]) == _letters(stem) for p in pages):
+        return pages
+    # The source's page already exists, so a new dated entry is another topic,
+    # not a misspelling of it; renaming would fold that topic into the old page.
+    if page_exists(vault_path, target):
         return pages
     others = {_letters(Path(f).stem) for f in list_raw_files(vault_path)["files"]}
     found = [p for p in pages
@@ -415,7 +420,7 @@ def _bind_dated_page(vault_path: str, filename: str, pages: list[dict]) -> list[
              and not page_exists(vault_path, p["name"])
              and _letters(p["name"]) not in others]
     if len(found) == 1:
-        found[0]["name"] = re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-")
+        found[0]["name"] = target
     return pages
 
 

@@ -369,6 +369,14 @@ def test_a_dated_page_is_not_renamed_onto_a_page_on_disk_or_another_source(vault
     assert _plan_for(vault, "AI-Chat-Learnings-2026-11-20.md", *names) == [n for n, _ in names]
 
 
+def test_a_dated_topic_page_is_not_bound_onto_the_sources_existing_page(vault):
+    """A repair run: the source's page exists and the plan leaves it out. The
+    one new dated page is a separate topic, not a misspelling of it."""
+    vault.page("ai-chat-learnings-2026-11-20", "# x\n")
+    names = [("claude-tips-2026-11-20", "create")]
+    assert _plan_for(vault, "AI-Chat-Learnings-2026-11-20.md", *names) == [n for n, _ in names]
+
+
 def test_two_dated_candidates_are_left_for_the_lint(vault):
     """Guessing between two would rename a real page half the time."""
     names = [("activity-on-2026-11-04", "create"), ("notes-2026-11-04", "create")]
