@@ -314,6 +314,25 @@ Plan on 45, not 15. Then the run fills 240 minutes at about **1190 pages**
 so that is about 60 days after 2026-09-27: **around 2026-11-26**. Re-check
 then.
 
+**`DEEP_RUN_BUDGET_MINUTES` 240 to 300 on 2026-11-26: the forecast came true at
+1,100 pages.** Read from `logs/wiki_lint.llm-wiki-learnings.log`:
+
+| Run | Pages | Sweep (s/page) | Judgment | Whole run |
+| --- | --- | --- | --- | --- |
+| 2026-11-08 | 1,006 | 188.0 min (11.21) | 29.1 min | 217.2 min |
+| 2026-11-15 | 1,065 | 190.7 min (10.74) | 13.1 min | 203.8 min |
+| 2026-11-22 | 1,100 | 199.0 min (10.85) | stopped at 41 min | budget stop at 240 |
+
+On 2026-11-22 the sweep finished and reported. The judgment pass reached
+iteration 8 (43% fill) in 13.6 min, then iteration 9 spent the rest on two 600s
+`ReadTimeout`s and a third clamped attempt. Why that call stalled is not known
+yet; read the per-iteration times in the 2026-11-29 run. 300 minutes still ends
+by 03:00 Monday, before the 03:30 source writes. With 45 min for judgment it
+fills at about **1,400 pages** (`(300 − 1 − 45) min / 10.85s`). The vault had
+1,131 pages on 2026-11-26 and grows about 6 a day, so that is around
+**2027-01-10**. A longer budget will not hold much past that; the lasting fix is a
+cheaper sweep, which needs measuring first.
+
 **The sweep page ceiling is 150s, not 120s, since 2026-10-16.** The 807-page
 run of 2026-10-11 had two pages near 120s, and both finished normally. They are
 slow for two different reasons, read from `logs/usage.jsonl`:

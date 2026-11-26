@@ -103,7 +103,11 @@ from agent.wikilinks import (
 # SWEEP_PAGE_CEILING_SECONDS does that now, in minutes rather than four
 # hours. This is the outer stop for a run that is merely far slower than it has
 # ever been measured to be.
-DEEP_RUN_BUDGET_MINUTES = 240
+#
+# Raised from 240 on 2026-11-26: at 1,100 pages the sweep took 199 min and the
+# judgment pass ran out of time. 300 still ends by 03:00 Monday, before the
+# 03:30 source writes. Numbers in docs/agent-context.md.
+DEEP_RUN_BUDGET_MINUTES = 300
 MAX_DEEP_RETRIES = 8
 
 # Raised from 60 on 2026-09-03. At 60, three of three measured Gemini passes
