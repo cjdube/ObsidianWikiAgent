@@ -333,6 +333,37 @@ fills at about **1,400 pages** (`(300 − 1 − 45) min / 10.85s`). The vault ha
 **2027-01-10**. A longer budget will not hold much past that; the lasting fix is a
 cheaper sweep, which needs measuring first.
 
+**2026-11-29 stopped on an Ollama bug, not vault size; fixed in 0.40.21, and the
+sweep now reads newest pages first (2026-12-07).** Ollama auto-updated to 0.40.19
+on 2026-11-29, and from then `qwen3.8:27b-mlx` missed the prefix cache on every
+call (`cache miss matched=N cached=0` in `~/.ollama/logs/server.log`). The ingest
+model, Gemma, still hit it. The sweep slowed from 10.85s to about 41s a page and
+stopped at the 300 min budget after 438 of 1,156 pages, so the 2026-11-29 run has
+no judgment-pass times to read. Reported as ollama/ollama#20068 on 2026-12-01.
+Ollama was not rolled back: auto-update stays on for its security fixes. On
+0.40.21, four identical 6,521-token qwen calls hit the cache from the second call
+on (0.3s each), and #20068 was closed on 2026-12-07.
+
+| Run | Ollama | Pages | Sweep (s/page) | Judgment | Whole run |
+| --- | --- | --- | --- | --- | --- |
+| 2026-11-29 | 0.40.19 | 1,156 | stopped at 438 pages (~41) | not reached | budget stop at 300 |
+| 2026-12-06 | 0.40.21 | 1,186 | 226.2 min (11.44) | 15.3 min, 9 iterations to 40% fill | 241.5 min |
+
+The 2026-12-06 judgment pass had no `ReadTimeout`, so the 2026-11-22 iteration-9
+stall did not come back at a similar fill. Its cause is still not known. Redo the
+forecast with 11.44s: `(300 − 1 − 45) min / 11.44s` fills at about **1,330 pages**.
+That is about 145 pages past 2026-12-06, at about 5.5 pages a day, so around
+**2027-01-02**. That is earlier than the 2027-01-10 above.
+
+The 2026-11-29 run also showed that a cut sweep always lost the same pages. It
+read pages in alphabetical order, so every stop dropped the same tail, and new
+pages in that tail were never swept. `wiki_lint.py` now hands the sweep the most
+recently modified pages first. A full sweep reads the same pages and gives the
+same verdicts. A cut sweep drops pages that have not changed since an earlier
+sweep. It does not make the sweep cheaper. When the vault passes about 1,330
+pages, choose between a smaller judgment allowance and sweeping only changed
+pages. Measure first.
+
 **The sweep page ceiling is 150s, not 120s, since 2026-10-16.** The 807-page
 run of 2026-10-11 had two pages near 120s, and both finished normally. They are
 slow for two different reasons, read from `logs/usage.jsonl`:
