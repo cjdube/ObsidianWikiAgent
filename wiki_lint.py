@@ -1155,8 +1155,19 @@ def _lint(args, rules_path: Path, logger) -> int:
         # lint is weekly, so each loss is two weeks with no scope check. Print
         # first, then let the exception end the run exactly as before.
         stopped = None
+        # Newest first, so a sweep cut short drops pages already swept in an
+        # earlier week. Alphabetical order cut the same tail every time: on
+        # 2026-11-29 it stopped at 438 of 1,156, and the pages after
+        # daily-chrome-2026-11-03, the newest among them, were never reached.
+        # A stable sort keeps ties alphabetical.
+        wiki_dir = Path(args.vault) / "wiki"
+        newest_first = dict(sorted(
+            pages.items(),
+            key=lambda kv: (wiki_dir / f"{kv[0]}.md").stat().st_mtime,
+            reverse=True,
+        ))
         try:
-            sweep_findings, unreadable, counts = scope_sweep(pages, rules, logger)
+            sweep_findings, unreadable, counts = scope_sweep(newest_first, rules, logger)
         except budget.BudgetExceeded as e:
             stopped = e
             sweep_findings, unreadable, counts = e.partial

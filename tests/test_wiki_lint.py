@@ -7,6 +7,7 @@ vault, so those use the fixture. The model --deep pass is not exercised here.
 
 import datetime
 import json
+import os
 import re
 
 import pytest
@@ -882,7 +883,9 @@ def test_main_treats_incomplete_deep_judgment_as_failure(vault, monkeypatch):
 def _sweep_vault(vault, n=3):
     names = [chr(ord("a") + i) for i in range(n)]
     for name in names:
-        vault.page(name, good_page())
+        # One shared mtime: the sweep reads newest first, and tests that hand
+        # out replies in call order need a tie, which keeps the order a, b, c.
+        os.utime(vault.page(name, good_page()), (1_000_000, 1_000_000))
     vault.index("# Index\n\n" + "".join(f"- [[{x}]] s.\n" for x in names))
     return names
 
@@ -902,7 +905,29 @@ def test_the_sweep_judges_every_page_not_a_sample(vault, monkeypatch):
     monkeypatch.setattr("sys.argv", _lint_argv(vault, "--deep"))
     wl.main()
 
-    assert judged == [f"Page: {n}" for n in names]
+    assert sorted(judged) == [f"Page: {n}" for n in names]
+
+
+def test_the_sweep_reads_the_newest_page_first(vault, monkeypatch):
+    """A sweep cut short by the budget must drop pages an earlier week already
+    swept, not the same alphabetical tail every time. On 2026-11-29 it stopped
+    at 438 of 1,156 pages and never reached the newest ones."""
+    names = _sweep_vault(vault, 3)
+    wiki = vault.root / "wiki"
+    for age, name in enumerate(names):  # a oldest, c newest
+        os.utime(wiki / f"{name}.md", (1_000_000 + age, 1_000_000 + age))
+    judged = []
+
+    def _fake(*, user_prompt, **kw):
+        judged.append(user_prompt.splitlines()[0])
+        return "VERDICT: CLEAN"
+
+    monkeypatch.setattr(wl, "complete_text", _fake)
+    monkeypatch.setattr(wl, "run_agent", lambda **kw: "no findings")
+    monkeypatch.setattr("sys.argv", _lint_argv(vault, "--deep"))
+    wl.main()
+
+    assert judged == ["Page: c", "Page: b", "Page: a"]
 
 
 def test_the_sweep_turns_thinking_off(vault, monkeypatch):
