@@ -979,9 +979,9 @@ def _ingest_source(
     record what happened. Returns whether the source is fully ingested.
 
     Fully: every planned page landed. A partial result deliberately returns
-    False and leaves the source unmarked, so tomorrow's run redoes it. That is
-    safe because write_wiki_page and update_index overwrite by name, and because
-    stage 3 — the one non-idempotent step — only runs on a complete pass.
+    False and leaves the source unmarked, so tomorrow's run redoes it. Nothing is
+    lost, but the redo plans again and edit_wiki_page only skips text it finds
+    word for word, so it can restate material. Read the diff after a redo.
 
     This is stricter than the old single-pass ingest, which marked a source done
     as soon as *any* write landed. wiki_lint.check_source_coverage exists partly
