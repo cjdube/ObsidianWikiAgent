@@ -15,7 +15,7 @@ not hours, and no backported fixes — only `main` is supported.
 By default, nothing. The ingest talks to Ollama on `localhost` and writes only
 to the vault.
 
-Three exceptions, all in your control:
+Four exceptions, all in your control:
 
 - **`LLM_PROVIDER=gemini`** sends the vault pages and raw sources that run
   reads to Google's API. `DEFAULT_PROVIDER` is `ollama`, `config/.env.example`
@@ -33,6 +33,9 @@ Three exceptions, all in your control:
   per run instead:
   `LLM_PROVIDER=gemini .venv/bin/python wiki_ingest.py …`. Concrete plists are
   gitignored, so a generated job's settings never travel with a clone.
+- **`ALLOW_REMOTE_OLLAMA=1` with a remote `OLLAMA_HOST`** sends the same
+  material to that server instead of `localhost`. Without the first setting, a
+  run refuses to call a host that is not loopback.
 - **ntfy failure alerts** (`NTFY_URL`) carry the job name and an error string,
   truncated to 500 characters. In practice that error is a filename or a path.
   It is not *guaranteed* to be content-free, though: the detail passed to
@@ -138,8 +141,10 @@ claims.
   and may carry an API key in `EnvironmentVariables`. Only the placeholder
   templates are tracked.
 - `logs/*.log*` is gitignored, trailing `*` included: rotated `.log.1` backups
-  hold every tool call's full result, meaning verbatim raw-source and wiki-page
-  content.
+  hold tool-call arguments and results, clipped at 2,000 characters each, which
+  is still raw-source and wiki-page content.
+- `logs/usage.jsonl*` is gitignored by its own rule. It holds token counts, not
+  vault content.
 
 If you fork this, re-check those four rules before your first push.
 
