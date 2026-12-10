@@ -136,7 +136,7 @@ is a short conversation with one job; execute carries the extra slack because
 the cut-off nudge in `agent/loop.py` costs an iteration every time it fires,
 and one page in the 2026-08-20 run burned three that way before its write
 landed),
-`wiki_lint.py --deep` to 60, and `wiki_query.py` to 15 (a search or two plus
+`wiki_lint.py --deep` to 120, and `wiki_query.py` to 15 (a search or two plus
 several pages — neither read-only path can read the whole index, because a
 table of contents is a tool result sized by the vault instead of by the
 question). A loop that runs out of turns returns a `[incomplete: …]` marker rather
@@ -153,8 +153,9 @@ itself reports (`prompt_eval_count`) at INFO, and warns past 70% of the window.
 Output length is capped by
 `OLLAMA_NUM_PREDICT` (2000): Ollama's own default is unlimited, so a repetition
 loop generates until the client times out — one such call cost a whole 45-minute
-run. A reply that stops at the cap logs a warning, so truncation is never
-silent either.
+run. A cut-off reply is never silent or accepted inside the tool loop: the
+model is told to answer shorter, and that logs at INFO because it usually
+recovers. A cut-off one-shot answer logs a warning.
 
 Every call either provider makes also appends one JSON line to
 `logs/usage.jsonl` (`agent/usage_ledger.py`) — timestamp, task, backend,
@@ -353,8 +354,9 @@ Once a vault is set up and scheduled, this is the actual workflow:
 
    Add `--deep` for the checks code can't do — contradictions between pages,
    one concept split across two names, out-of-scope pages, and claims a newer
-   source has overtaken. That pass calls the model, so it costs a couple of
-   minutes.
+   source has overtaken. That pass calls the model once per page before it
+   samples, so it takes hours on a large vault: 241 minutes for 1,186 pages on
+   2026-12-06, against a 300-minute budget.
 
    Add `--fix` to apply the three mechanical fixes that need no judgment:
    stripping self-links, de-linking index entries pointing at pages that
@@ -591,10 +593,10 @@ Leaving `NTFY_URL` unset switches push off; runs still log and still exit
 non-zero. Delivery is best-effort and never masks the failure it reports.
 
 A run can also finish cleanly while individual pages did not. Stage 2 gives each
-page a fixed number of turns, and a page that spends them all is saved with an
-`[incomplete: hit max_iterations=12 ...]` marker — the agent stopped
-mid-thought. That is not an alert-worthy failure, so nothing tells you; it shows
-up only as a slightly worse page. To count them:
+page a fixed number of turns. One that spends them all logs an
+`[incomplete: hit max_iterations=12 ...]` marker, which is never written to the
+page. If its write had already landed, the page counts as done and nothing
+tells you. If not, the step is retried. To count them:
 
 ```bash
 .venv/bin/python tools/measure_stage2.py --vault <vault-name>
