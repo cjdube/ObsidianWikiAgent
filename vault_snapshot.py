@@ -77,18 +77,28 @@ def snapshot_vault(vault: str, logger) -> Optional[str]:
         logger.error(reason)
         return reason
 
-    staged = _git(path, "diff", "--cached", "--name-only").stdout.splitlines()
-    if not staged:
-        logger.info(f"No changes in {path}")
-        return None
-
-    message = f"Vault snapshot {date.today():%Y-%m-%d}: {len(staged)} files"
-    commit = _git(path, "commit", "-m", message)
-    if commit.returncode != 0:
-        reason = f"git commit failed: {commit.stderr.strip()}"
+    diff = _git(path, "diff", "--cached", "--name-only")
+    if diff.returncode != 0:
+        # Empty output here would otherwise read as "nothing to back up".
+        reason = f"git diff failed: {diff.stderr.strip()}"
         logger.error(reason)
         return reason
-    logger.info(f"Committed {len(staged)} files")
+
+    staged = diff.stdout.splitlines()
+    if staged:
+        message = f"Vault snapshot {date.today():%Y-%m-%d}: {len(staged)} files"
+        commit = _git(path, "commit", "-m", message)
+        if commit.returncode != 0:
+            reason = f"git commit failed: {commit.stderr.strip()}"
+            logger.error(reason)
+            return reason
+        logger.info(f"Committed {len(staged)} files")
+    else:
+        logger.info(f"No changes in {path}")
+        # A push that failed on an earlier night leaves a commit with no other
+        # copy, so a quiet night still retries it. No upstream lists nothing.
+        if not _git(path, "rev-list", "@{upstream}..HEAD").stdout.strip():
+            return None
 
     # Plain push, never --force. A failure here is almost always a
     # non-fast-forward because the vault was also edited on another machine —

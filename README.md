@@ -413,7 +413,7 @@ Once a vault is set up and scheduled, this is the actual workflow:
    ```
    Stages everything, commits as `Vault snapshot <date>: <n> files`, pushes.
    Exits without committing when nothing changed, so it is safe to schedule
-   as often as you like. A failed run pushes an ntfy alert naming the cause
+   as often as you like. It still pushes a commit an earlier run could not. A failed run pushes an ntfy alert naming the cause
    (see below) — an offsite backup that quietly stops backing up is the one
    failure you will not notice on your own.
 

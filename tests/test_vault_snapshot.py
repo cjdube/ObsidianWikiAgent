@@ -141,6 +141,36 @@ def test_failed_push_keeps_the_commit(repo, logger):
     assert tip == remote_tip
 
 
+def test_a_quiet_night_retries_an_unpushed_commit(repo, logger, tmp_path):
+    """A failed push, then no new edits, must not read as a good backup."""
+    remote = str(repo.parent / "remote.git")
+    git(repo, "remote", "set-url", "origin", str(tmp_path / "nonexistent.git"))
+    (repo / "new.md").write_text("new", encoding="utf-8")
+    assert "git push failed" in vs.snapshot_vault(str(repo), logger)
+    assert "git push failed" in vs.snapshot_vault(str(repo), logger)
+
+    git(repo, "remote", "set-url", "origin", remote)
+    assert vs.snapshot_vault(str(repo), logger) is None
+    local, pushed = (
+        subprocess.run(
+            ["git", "-C", where, "rev-parse", "main"],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        for where in (str(repo), remote)
+    )
+    assert local == pushed
+
+
+def test_a_failed_diff_is_not_no_changes(repo, monkeypatch, logger):
+    real = vs._git
+    monkeypatch.setattr(vs, "_git", lambda path, *a: (
+        subprocess.CompletedProcess(a, 124, "", "timed out after 120s")
+        if a[0] == "diff" else real(path, *a)
+    ))
+    (repo / "new.md").write_text("new", encoding="utf-8")
+    assert "git diff failed" in vs.snapshot_vault(str(repo), logger)
+
+
 # --- run boundaries (what LocalLLMAgent's dashboard parses) ----------------
 
 
