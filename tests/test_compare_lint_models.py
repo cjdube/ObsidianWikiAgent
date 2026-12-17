@@ -271,12 +271,13 @@ def test_an_empty_judgment_section_is_not_counted_as_completed():
 # --- the model is passed the way the plist would pass it --------------------
 
 
-def test_run_once_sets_ollama_model_and_clears_a_stray_provider(monkeypatch):
+def test_run_once_sets_ollama_model_and_overrides_the_provider(monkeypatch):
     """The winner ships as an OLLAMA_MODEL line in the lint plist, which works
     because agent/__init__.py loads config/.env without override. Passing it
     the same way here means the comparison measures the arrangement it is
-    deciding about. LLM_PROVIDER is cleared so a stray export in the operator's
-    shell cannot silently score Gemini under a local model's name."""
+    deciding about. LLM_PROVIDER is set, not cleared, because config/.env fills
+    in a missing one and could silently score Gemini under a local model's
+    name."""
     seen = {}
 
     def _fake_run(cmd, **kwargs):
@@ -288,7 +289,7 @@ def test_run_once_sets_ollama_model_and_clears_a_stray_provider(monkeypatch):
     clm.run_once(Path("/tmp/nope"), "gemma4:31b-mlx", timeout=1)
 
     assert seen["OLLAMA_MODEL"] == "gemma4:31b-mlx"
-    assert "LLM_PROVIDER" not in seen
+    assert seen["LLM_PROVIDER"] == "ollama"
 
 
 # --- the table --------------------------------------------------------------

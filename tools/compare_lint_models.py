@@ -209,8 +209,9 @@ def run_once(vault: Path, model: str, timeout: int) -> dict:
     plist EnvironmentVariables entry would use to ship the winner, so this
     measures the arrangement it is deciding about.
     """
-    env = {**os.environ, "OLLAMA_MODEL": model}
-    env.pop("LLM_PROVIDER", None)  # a stray export would silently score Gemini
+    # Set, not removed: config/.env fills in a missing LLM_PROVIDER, and gemini
+    # there would send the vault copy off the machine under a local model's name.
+    env = {**os.environ, "OLLAMA_MODEL": model, "LLM_PROVIDER": "ollama"}
     started = time.monotonic()
     proc = subprocess.run(
         [sys.executable, str(REPO / "wiki_lint.py"),
