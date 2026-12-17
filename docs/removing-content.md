@@ -19,12 +19,23 @@ export VAULT=~/Vaults/llm-wiki-learnings
 grep -rn "the text to remove" "$VAULT"
 ```
 
-The content is usually in four places:
+Then search this repository's logs. Run this from the repository root:
+
+```bash
+grep -rln "the text to remove" logs/
+```
+
+The content is usually in these places:
 
 - `raw/<folder>/<Source>.md` — the source document
 - `wiki/<page>.md` — one or more pages written from it
 - `wiki/index.md` — the table-of-contents line for those pages
 - `wiki/log.md` — the entry that records the ingest
+- `runs/<date>.md` — the run note. It holds the source name, the page names, and
+  the model's note on what was out of scope
+- `logs/` in this repository — tool calls, with source and page text clipped at
+  2,000 characters each. A long text can be cut, so also search for a short
+  phrase from its start
 
 ## 2. Delete the raw source
 
@@ -60,6 +71,9 @@ The page name and its description would stay in the index.
 
 Open `$VAULT/wiki/log.md`. Delete the entry that names the deleted source.
 
+Then open `$VAULT/runs/<date>.md` for the day of the ingest. Delete the
+`### <Source>.md` block.
+
 ## 7. Clean the `**Sources**` lines
 
 Other pages can still cite the deleted source by name. Find them:
@@ -79,7 +93,13 @@ cd /Users/craigdube/Projects/ObsidianWikiAgent && .venv/bin/python wiki_lint.py 
 Lint reports broken links and orphan pages. Repair those links by hand. Lint
 does not repair links in page bodies.
 
-## 9. Decide what to do about git history
+## 9. Remove the log copies
+
+Do this only when no ingest or lint is running. Delete each file that the
+`logs/` search in step 1 named. Logs are gitignored, so there is no other copy.
+You lose that run history.
+
+## 10. Decide what to do about git history
 
 The vault is a git repository with a remote. Deleting a file today does not
 delete it from the git history, and it does not delete it from the remote.
