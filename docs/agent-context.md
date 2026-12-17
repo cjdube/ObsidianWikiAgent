@@ -333,8 +333,9 @@ fills at about **1,400 pages** (`(300 − 1 − 45) min / 10.85s`). The vault ha
 **2027-01-10**. A longer budget will not hold much past that; the lasting fix is a
 cheaper sweep, which needs measuring first.
 
-**2026-11-29 stopped on an Ollama bug, not vault size; fixed in 0.40.21, and the
-sweep now reads newest pages first (2026-12-07).** Ollama auto-updated to 0.40.19
+**2026-11-29 stopped on an Ollama cache loss, not vault size, and the sweep now
+reads newest pages first (2026-12-07). The cause is open again: read the
+2026-12-17 note below.** Ollama auto-updated to 0.40.19
 on 2026-11-29, and from then `qwen3.8:27b-mlx` missed the prefix cache on every
 call (`cache miss matched=N cached=0` in `~/.ollama/logs/server.log`). The ingest
 model, Gemma, still hit it. The sweep slowed from 10.85s to about 41s a page and
@@ -347,7 +348,7 @@ on (0.3s each), and #20068 was closed on 2026-12-07.
 | Run | Ollama | Pages | Sweep (s/page) | Judgment | Whole run |
 | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | 0.40.19 | 1,156 | stopped at 438 pages (~41) | not reached | budget stop at 300 |
-| 2026-12-06 | 0.40.21 | 1,186 | 226.2 min (11.44) | 15.3 min, 9 iterations to 40% fill | 241.5 min |
+| 2026-12-06 | 0.40.19 | 1,186 | 226.2 min (11.44) | 15.3 min, 9 iterations to 40% fill | 241.5 min |
 
 The 2026-12-06 judgment pass had no `ReadTimeout`, so the 2026-11-22 iteration-9
 stall did not come back at a similar fill. Its cause is still not known. Redo the
@@ -363,6 +364,28 @@ same verdicts. A cut sweep drops pages that have not changed since an earlier
 sweep. It does not make the sweep cheaper. When the vault passes about 1,330
 pages, choose between a smaller judgment allowance and sweeping only changed
 pages. Measure first.
+
+**The cache loss came back on 2026-12-13, and the version alone does not explain
+it — Open, 2026-12-17.** The run swept 262 pages at 14.4s, which is normal. At
+23:03:12 every sweep call began to log `cache miss matched=4054 cached=0`, at
+about 38s a page. It stopped on the 300 min budget at 606 of 1,237 pages, with
+no judgment pass. Until 2026-12-17 this file said 0.40.21 fixed the fault.
+`~/.ollama/logs/app-3.log` and `app-4.log` show that 0.40.21 first started on
+2026-12-07 at 04:47, after the good run, so one version gave both results:
+
+| Run | Ollama | Free memory at model load | Cache misses |
+| --- | --- | --- | --- |
+| 2026-11-29 | 0.40.19 | 16.7 GiB | 439 of 439 calls |
+| 2026-12-06 | 0.40.19 | 31.5 GiB | 10 of 1,188 calls |
+| 2026-12-13 | 0.40.22 | 23.7 GiB | 7 in the first hour, then every call |
+
+Low free memory fits all three runs. It is a lead, not a finding: nobody has
+reproduced it. Read the `system memory` line at 22:00 in `server*.log` before
+blaming a version. Four short identical calls do not test this, because on
+2026-12-13 the cache worked for an hour first.
+
+The vault also grew 1,186 to 1,237 pages in those seven days, 7.3 a day, so the
+1,330-page limit above falls near **2026-12-26**, not 2027-01-02.
 
 **The sweep page ceiling is 150s, not 120s, since 2026-10-16.** The 807-page
 run of 2026-10-11 had two pages near 120s, and both finished normally. They are
