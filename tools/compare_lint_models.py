@@ -457,7 +457,7 @@ def main(argv=None):
                     help=f"the seed pack to use (default {SEED_DIR})")
     ap.add_argument("--timeout", type=int, default=2400,
                     help="seconds to allow one run (default 2400 = 40 min; "
-                         "wiki_lint's own budget is 240 minutes, so this is "
+                         "wiki_lint's own budget is 300 minutes, so this is "
                          "the tighter cap and the one that will stop a run)")
     ap.add_argument("--check", action="store_true",
                     help="build the vault, assert the structural pass is "

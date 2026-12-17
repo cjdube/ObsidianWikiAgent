@@ -14,10 +14,10 @@ between two runs that are supposed to be comparable.
 WHAT IT COUNTS, AND WHY THAT ONE THING
 
 Stage 2 opens one conversation per page and gives it MAX_EXECUTE_ITERATIONS
-turns. When a conversation spends all of them without finishing, the page is
-saved with an "[incomplete: hit max_iterations=12 ...]" marker. That marker is
-the metric. It means the agent stopped mid-thought, and it is the only outcome
-here a reader of the vault can actually feel.
+turns. When a conversation spends all of them without finishing, the ingest
+logs an "[incomplete: hit max_iterations=12 ...]" marker. That marker is the
+metric. It is never written to the page. It means the agent stopped
+mid-thought, so the page can be missing material.
 
 The cause was a wording bug, fixed in 26046d3 (2026-09-07). edit_wiki_page
 answers "unchanged" when the line is already on the page. The model read that

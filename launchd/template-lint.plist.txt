@@ -11,7 +11,7 @@
 
      This job passes no fix flag, so it only reads the vault — safe to run
      unattended, and the report lands in the log for a human to act on.
-     (wiki_lint.py can write, but only under that flag, and only the two
+     (wiki_lint.py can write, but only under that flag, and only the three
      mechanical fixes; see its module docstring.)
 
      The flag is spelled with two dashes, but this comment cannot say so

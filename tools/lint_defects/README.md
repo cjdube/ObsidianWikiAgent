@@ -23,8 +23,9 @@ The 2026-09-03 comparison (`docs/agent-context.md`) planted four defects in a
 533-page vault and scored 4 of 12 against 2 of 12. Two problems with that:
 
 - Four defects is inside the noise. Three trials cannot separate two models.
-- The judgment pass has only `search_wiki_pages` and `read_wiki_page`. It has
-  no way to list the vault, so on 533 pages recall is mostly sampling luck.
+- The judgment pass samples the vault, so on 533 pages recall is mostly
+  sampling luck. At that time it also had no way to list the pages; it has had
+  `list_wiki_pages` since 2026-09-11.
 
 So this pack is its own ~35-page vault. It is small enough that a thorough
 auditor can plausibly reach every page, which makes the score measure judgment
