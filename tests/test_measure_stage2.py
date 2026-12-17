@@ -128,8 +128,26 @@ def test_a_single_vault_needs_no_flag(tmp_path, monkeypatch):
         (tmp_path / "logs" / f"wiki_ingest.only.{suffix}").write_text("", encoding="utf-8")
 
     assert m.resolve([], None) == [
-        "logs/wiki_ingest.only.log", "logs/wiki_ingest.only.log.1",
+        "logs/wiki_ingest.only.log.1", "logs/wiki_ingest.only.log",
     ]
+
+
+def test_a_run_cut_by_rotation_keeps_its_second_half(tmp_path):
+    """Read newest first, the tail of the older run was added to the newest."""
+    start = "[INFO] Starting wiki ingest run for vault: /v\n"
+    live = tmp_path / "wiki_ingest.v.log"
+    live.write_text(
+        "2026-09-01 09:00:02,000 [INFO] Ingesting 'b.md'\n"
+        f"2026-09-02 09:00:00,000 {start}"
+        "2026-09-02 09:00:01,000 [INFO] Ingesting 'c.md'\n", encoding="utf-8")
+    old = tmp_path / "wiki_ingest.v.log.1"
+    old.write_text(
+        f"2026-09-01 09:00:00,000 {start}"
+        "2026-09-01 09:00:01,000 [INFO] Ingesting 'a.md'\n", encoding="utf-8")
+
+    first, second = m.scan(m.resolve([str(live), str(old)], None))
+
+    assert (first["sources"], second["sources"]) == (2, 1)
 
 
 def test_report_says_when_the_sample_is_too_thin(tmp_path):

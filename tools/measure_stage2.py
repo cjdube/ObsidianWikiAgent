@@ -184,8 +184,10 @@ def vaults_in(paths) -> dict[str, list[str]]:
 
 def resolve(explicit_logs, vault):
     """Pick the log files to read, or explain why the choice is ambiguous."""
+    # Oldest first (.log.3 ... .log), because scan carries an open run from one
+    # file into the next and a rotation can cut a run in two.
     if explicit_logs:
-        return sorted(explicit_logs)
+        return sorted(explicit_logs, reverse=True)
 
     by_vault = vaults_in(sorted(glob.glob(LOG_GLOB)))
     if not by_vault:
@@ -196,7 +198,7 @@ def resolve(explicit_logs, vault):
             raise SystemExit(
                 f"no logs for vault '{vault}'. Found: {', '.join(sorted(by_vault))}"
             )
-        return sorted(by_vault[vault])
+        return sorted(by_vault[vault], reverse=True)
 
     if len(by_vault) > 1:
         names = "\n  ".join(
@@ -208,7 +210,7 @@ def resolve(explicit_logs, vault):
             "not comparable with disposable test-copy runs.\nPick one:\n  "
             + names
         )
-    return sorted(next(iter(by_vault.values())))
+    return sorted(next(iter(by_vault.values())), reverse=True)
 
 
 def main(argv=None):
