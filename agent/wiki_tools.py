@@ -196,6 +196,11 @@ class RawScan(NamedTuple):
     collisions: dict[str, list[str]]
 
 
+def _is_hidden(p: Path, raw_dir: Path) -> bool:
+    """A dotfile, or anything inside a dot-folder, under raw/."""
+    return any(part.startswith(".") for part in p.relative_to(raw_dir).parts)
+
+
 def scan_raw(vault_path: str) -> RawScan:
     """Walk raw/ once and classify what is in it. See RawScan.
 
@@ -217,7 +222,9 @@ def scan_raw(vault_path: str) -> RawScan:
     locations: dict[str, list[str]] = {}
 
     for p in raw_dir.rglob("*"):
-        if p.name.startswith("."):
+        # rglob descends into hidden folders (.trash/, .obsidian/), so check
+        # every part of the path, not only the file's own name.
+        if _is_hidden(p, raw_dir):
             continue
         if p.is_symlink():
             unsafe.append(p.relative_to(raw_dir).as_posix())
@@ -314,7 +321,10 @@ def read_raw_file(vault_path: str, filename: str) -> dict:
         # the name comes from the model: an unescaped '*' or '[' would make this
         # match some *other* file and return it as though it were the requested
         # source.
-        matches = [p for p in raw_dir.rglob(glob.escape(filename)) if p.is_file()]
+        matches = [
+            p for p in raw_dir.rglob(glob.escape(filename))
+            if p.is_file() and not _is_hidden(p, raw_dir)
+        ]
         if not matches:
             return {"error": f"raw file '{filename}' not found"}
         if any(p.is_symlink() for p in matches):

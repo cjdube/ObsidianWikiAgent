@@ -546,6 +546,20 @@ def test_list_raw_files_recurses_and_skips_dotfiles(vault):
     assert wt.list_raw_files(vault.path)["files"] == ["a.txt", "b.txt"]
 
 
+def test_files_inside_a_hidden_folder_are_neither_queued_nor_readable(vault):
+    """rglob walks into .trash/; a deleted note there is not a source."""
+    vault.raw("a.txt")
+    vault.raw("a.txt", subdir=".trash")
+    vault.raw("deleted.md", subdir=".trash")
+
+    scan = wt.scan_raw(vault.path)
+
+    assert scan.text == ["a.txt"]
+    assert scan.collisions == {}
+    assert "not found" in wt.read_raw_file(vault.path, "deleted.md")["error"]
+    assert "content" in wt.read_raw_file(vault.path, "a.txt")
+
+
 def test_list_raw_files_is_oldest_first_not_alphabetical(vault):
     """The queue order decides who starves when a run hits its budget.
 
