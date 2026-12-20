@@ -71,6 +71,17 @@ def test_a_deadline_raise_disarms_the_watchdog():
         time.sleep(0.4)  # the caller logs here; the timer must not fire again
 
 
+
+def test_a_retry_ceiling_raise_disarms_the_watchdog():
+    """That raise ends the run as well, so its cleanup needs the same quiet."""
+    budget.start_run(0.2)
+    budget.start_source("s", 0)
+    try:
+        budget.before_retry(0.0, "ReadTimeout from model API")
+        assert False, "expected BudgetExceeded"
+    except budget.BudgetExceeded:
+        time.sleep(0.4)  # the timer must not fire here
+
 def test_clamp_timeout_shortens_to_remaining():
     budget.start_run(5)
     assert budget.clamp_timeout(600) == 5

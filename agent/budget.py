@@ -79,7 +79,7 @@ def _arm_watchdog(seconds: float) -> None:
 
 
 def _disarm_watchdog() -> None:
-    """Called before every deadline raise too: the timer still armed would fire
+    """Called before every BudgetExceeded raise too: the timer still armed would fire
     a second time inside the caller's except block and kill the line that logs
     the abandoned run — the dashboard then shows it as running forever
     (wiki_lint, 2026-11-23)."""
@@ -139,6 +139,9 @@ def before_retry(delay: float, reason: str) -> None:
 
     if _retries_left is not None:
         if _retries_left <= 0:
+            # Every caller ends the run on this raise too, so the same reason
+            # holds: the deadline can still arrive while it logs and notifies.
+            _disarm_watchdog()
             raise BudgetExceeded(
                 f"retry ceiling for '{_source}' exhausted ({reason})"
             )
