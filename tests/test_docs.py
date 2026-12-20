@@ -15,6 +15,7 @@ Only claims worth a test live here: the ones a reader would act on before they
 could check them.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -228,6 +229,14 @@ def _fake_repo(tmp_path):
     return root
 
 
+def _fake_home(tmp_path):
+    """A HOME with no LaunchAgents, so a dry run reads and creates nothing
+    under the real ~/Library."""
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    return {**os.environ, "HOME": str(home)}
+
+
 def test_install_sh_warns_out_loud_when_a_template_sets_a_cloud_provider(tmp_path):
     """The privacy opt-in has a second door. On 2026-09-03 this machine's lint
     plist was hand-edited back to the local model, in ~/Library/LaunchAgents
@@ -265,7 +274,7 @@ def test_install_sh_warns_out_loud_when_a_template_sets_a_cloud_provider(tmp_pat
     run = subprocess.run(
         [str(root / "launchd" / "install.sh"), "--dry-run", str(vault),
          "ingest", "lint", "snapshot"],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, check=True, env=_fake_home(tmp_path),
     )
     warnings = [ln for ln in run.stdout.splitlines() if "PRIVACY" in ln]
 
@@ -293,11 +302,12 @@ def test_install_sh_is_quiet_about_the_templates_as_they_ship(tmp_path):
     run = subprocess.run(
         [str(root / "launchd" / "install.sh"), "--dry-run", str(vault),
          "ingest", "lint", "snapshot"],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, check=True, env=_fake_home(tmp_path),
     )
     assert "PRIVACY" not in run.stdout, (
         f"no shipped template sets a provider, but install.sh warned:\n{run.stdout}"
     )
+    assert not (tmp_path / "home" / "Library").exists(), "--dry-run created folders"
 
 
 def test_install_sh_reads_the_provider_with_a_parser_not_a_grep(tmp_path):

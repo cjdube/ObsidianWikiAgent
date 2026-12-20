@@ -75,7 +75,8 @@ fi
 # upgrade breaks them all; on 2026-10-18 it cost the weekly lint.
 [ ${#jobs[@]} -gt 0 ] || jobs=(ingest snapshot selfheal)
 
-mkdir -p "$AGENTS" "$ROOT/logs"
+# A dry run creates nothing, folders included.
+[ "$DRY_RUN" = 1 ] || mkdir -p "$AGENTS" "$ROOT/logs"
 
 # A vault path is user text going into an XML document through sed, so it has to
 # survive two syntaxes, in this order:
