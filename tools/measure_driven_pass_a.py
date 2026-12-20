@@ -96,6 +96,9 @@ def judge(vault: Path, name: str, rules: str, model: str) -> tuple[str, float]:
         system_prompt=rules + PASS_A_WRAPPER,
         user_prompt=f"Page: {name}\n\n{page}",
         model=model,
+        # Pinned: config/.env or a shell export could set LLM_PROVIDER=gemini
+        # and send every page of the vault copy off the machine.
+        provider="ollama",
         think=False,
     )
     return reply.strip(), time.monotonic() - started

@@ -168,3 +168,18 @@ def test_scoring_a_partial_sweep_is_refused(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as e:
         m.main(["--vault", str(vault), "--score", str(seed), "--pages", "1"])
     assert "pizza-night" in str(e.value)
+
+
+# --- the provider -----------------------------------------------------------
+
+def test_judge_stays_on_ollama_when_gemini_is_configured(tmp_path, monkeypatch):
+    """An Ollama-only benchmark must not follow LLM_PROVIDER off the machine."""
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    (tmp_path / "wiki").mkdir()
+    (tmp_path / "wiki" / "aaa.md").write_text("# x", encoding="utf-8")
+    seen = {}
+    monkeypatch.setattr(m, "complete_text", lambda **k: seen.update(k) or "VERDICT: CLEAN")
+
+    m.judge(tmp_path, "aaa", "rules", "some-model")
+
+    assert seen["provider"] == "ollama"
