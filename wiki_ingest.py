@@ -1081,8 +1081,10 @@ def ingest_vault(
     rules = _load_rules(vault_path)
 
     # Organize freshly dropped files into their subdirectories first, so the
-    # ingest loop below only ever encounters sorted sources.
-    sort_raw_files(vault_path, logger)
+    # ingest loop below only ever encounters sorted sources. Not under
+    # --plan-only: sorting moves files, and that run holds no vault lock.
+    if not plan_only:
+        sort_raw_files(vault_path, logger)
 
     # Binaries never reach the model (see _is_text_source), but a file put in
     # raw/ was put there to be read, so say so rather than ignoring it in

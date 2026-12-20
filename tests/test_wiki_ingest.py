@@ -722,6 +722,19 @@ def test_plan_only_writes_nothing_and_marks_nothing(vault, monkeypatch, capsys):
     assert "Nothing was written" in out
 
 
+def test_plan_only_does_not_sort_raw(vault, monkeypatch):
+    """Sorting moves files in raw/, and --plan-only takes no vault lock."""
+    sorted_ = []
+    monkeypatch.setattr(wiki_ingest, "sort_raw_files", lambda *a, **k: sorted_.append(1))
+    monkeypatch.setattr(wiki_ingest, "run_agent", _stages(pages=[]))
+    vault.raw("one.md")
+
+    wiki_ingest.ingest_vault(vault.path, _Logger(), plan_only=True)
+
+    assert sorted_ == []
+    assert (Path(vault.path) / "raw" / "one.md").exists()
+
+
 # --- failure notification --------------------------------------------------
 
 
