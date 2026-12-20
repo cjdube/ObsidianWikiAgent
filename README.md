@@ -602,8 +602,9 @@ tells you. If not, the step is retried. To count them:
 .venv/bin/python tools/measure_stage2.py --vault <vault-name>
 ```
 
-`tools/` holds read-only analysis over the logs the jobs already write. Nothing
-there is scheduled and nothing there writes to a vault. This one exists because
+`tools/` holds hand-run scripts: log analysis, local model benchmarks run on a
+vault copy, and `backfill_run_notes.py`, which writes `<vault>/runs/` notes unless
+given `--dry-run`. Nothing there is scheduled. This one exists because
 the number has to be recomputed against the current log, and rebuilding the
 parser each time is how a measurement quietly changes definition between two
 runs meant to be compared.

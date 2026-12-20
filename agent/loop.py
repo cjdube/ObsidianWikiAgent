@@ -9,8 +9,8 @@ provider owns its own request/history translation and shares the tool-dispatch
 step. Ollama is the default: the scheduled daily ingests run locally. Gemini is
 opt-in per run (LLM_PROVIDER=gemini) for the work where synthesis quality
 decides whether the output is worth reading — one-off bulk jobs like a full
-vault rebuild, and the weekly wiki_lint --deep judgment pass, which sets it in
-its .plist. Note that anything it reads leaves the machine.
+vault rebuild, or a wiki_lint --deep run someone points at it. No shipped
+.plist sets it. Note that anything it reads leaves the machine.
 """
 
 import inspect

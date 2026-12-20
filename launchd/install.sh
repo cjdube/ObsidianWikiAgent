@@ -158,7 +158,7 @@ for job in "${jobs[@]}"; do
             echo "  It REPLACES an installed job that used '${was:-ollama (the local default)}'."
         fi
         echo "  To keep it local: install without the '$job' job, or delete the"
-        echo "  LLM_PROVIDER key from $local_copy and re-run with that job."
+        echo "  LLM_PROVIDER key from $template and re-run with that job."
         echo
     fi
 
