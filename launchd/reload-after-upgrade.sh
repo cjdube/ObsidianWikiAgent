@@ -149,6 +149,7 @@ fi
 
 reloaded=()
 skipped=()
+failed=()
 for label in "${stale[@]}"; do
     if is_running "$label"; then
         # An ingest mid-run has hours of model work in it and a vault in a
@@ -158,8 +159,13 @@ for label in "${stale[@]}"; do
         continue
     fi
     launchctl bootout "$DOMAIN/$label" 2>/dev/null || true
-    launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist"
-    reloaded+=("$label")
+    # One refused job must not stop the loop: under set -e it left that job
+    # unloaded, never reached the ones after it, and sent no push.
+    if launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist"; then
+        reloaded+=("$label")
+    else
+        failed+=("$label")
+    fi
 done
 
 if [ ${#reloaded[@]} -gt 0 ]; then
@@ -168,6 +174,14 @@ if [ ${#reloaded[@]} -gt 0 ]; then
 fi
 if [ ${#skipped[@]} -gt 0 ]; then
     echo "still running, left alone: ${skipped[*]}"
+fi
+
+if [ ${#failed[@]} -gt 0 ]; then
+    # Said out loud because the job is now unloaded, and an unloaded job carries
+    # no LWCR flag, so a later pass can read it as healthy.
+    echo "NOT reloaded, now unloaded: ${failed[*]}" >&2
+    push "could NOT reload, so these will not run: ${failed[*]}"
+    exit 1
 fi
 
 # Same rule as the clean-pass branch: only stamp when nothing was left behind.

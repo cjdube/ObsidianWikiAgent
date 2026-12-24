@@ -310,6 +310,50 @@ def test_install_sh_is_quiet_about_the_templates_as_they_ship(tmp_path):
     assert not (tmp_path / "home" / "Library").exists(), "--dry-run created folders"
 
 
+def test_healer_goes_on_after_a_job_that_will_not_reload(tmp_path):
+    """The healer runs under set -e, so one refused bootstrap used to end it:
+    that job stayed unloaded, the ones after it stayed stale, and no push went
+    out. launchctl and the interpreter are stubs, so nothing real is loaded."""
+    if shutil.which("plutil") is None:
+        pytest.skip("plutil is macOS-only, and so is launchd")
+
+    root = _fake_repo(tmp_path)
+    healer = root / "launchd" / "reload-after-upgrade.sh"
+    shutil.copy2(LAUNCHD / healer.name, healer)
+    python = root / ".venv" / "bin" / "python"
+    python.write_text(f'#!/bin/sh\necho "$3" >> "{tmp_path}/push"\n', encoding="utf-8")
+    recorded = root / "config" / ".interpreter_id"
+    recorded.parent.mkdir()
+    recorded.write_text("the old interpreter\n", encoding="utf-8")
+
+    env = _fake_home(tmp_path)
+    agents = Path(env["HOME"]) / "Library" / "LaunchAgents"
+    agents.mkdir(parents=True)
+    for job in ("a-ingest", "b-lint"):
+        (agents / f"local.wikiagent.{job}.plist").write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>'
+            f"<key>ProgramArguments</key><array><string>{python}</string></array>"
+            "</dict></plist>\n", encoding="utf-8")
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    launchctl = stubs / "launchctl"
+    launchctl.write_text(
+        '#!/bin/sh\ncase "$*" in bootstrap*a-ingest*) exit 5 ;; esac\n',
+        encoding="utf-8")
+    launchctl.chmod(0o755)
+    env["PATH"] = f"{stubs}:{env['PATH']}"
+
+    run = subprocess.run(["/bin/bash", str(healer), "--quiet"],
+                         capture_output=True, text=True, env=env)
+
+    assert run.returncode == 1
+    assert "reloaded: local.wikiagent.b-lint" in run.stdout
+    assert "local.wikiagent.a-ingest" in run.stderr
+    assert "could NOT reload" in (tmp_path / "push").read_text(encoding="utf-8")
+    # Not stamped, so the next hourly pass tries again.
+    assert recorded.read_text(encoding="utf-8") == "the old interpreter\n"
+
+
 def test_install_sh_reads_the_provider_with_a_parser_not_a_grep(tmp_path):
     """A commented-out setting is not a setting. This machine's local lint plist
     kept the two LLM_PROVIDER lines inside an XML comment for a week, so a grep

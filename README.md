@@ -553,7 +553,8 @@ You should not need to run it by hand. `install.sh` installs
 `local.wikiagent.selfheal`, which runs the script with `--quiet` every hour and
 at login, under `/bin/bash` rather than the venv's interpreter, because that
 interpreter is the thing that broke. A repair writes one line to
-`logs/selfheal.launchd.log` and sends one push. Install it on a checkout set up
+`logs/selfheal.launchd.log` and sends one push. A job that refuses to reload is
+named in both, on every pass until it loads. Install it on a checkout set up
 before 2026-10-22 with `./launchd/install.sh <vault-path> selfheal`. Without
 it, a reinstall on 2026-10-17 was healed by hand for two jobs and the Sunday
 lint on 2026-10-18 died at launch.
