@@ -720,7 +720,10 @@ def _quotes_outside_json(content: str) -> str:
             continue
         line = _ESCAPED_QUOTE_RE.sub('"', line)
         out.append(_ESCAPED_UNICODE_RE.sub(lambda m: chr(int(m.group(1), 16)), line))
-    return "\n".join(out)
+    # JSON spells an emoji as two escapes, and each half alone cannot be saved
+    # as UTF-8. The round trip joins the halves; a half with no partner
+    # becomes U+FFFD.
+    return "\n".join(out).encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
 def _decode_if_escaped(content: str) -> str:

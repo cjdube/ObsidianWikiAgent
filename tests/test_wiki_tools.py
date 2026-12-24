@@ -1203,6 +1203,18 @@ def test_write_wiki_page_leaves_a_line_about_escaping_alone(vault):
     assert (vault.root / "wiki" / "owa.md").read_text() == body
 
 
+@pytest.mark.parametrize("body", [
+    "# T\n\nShip it \\ud83d\\ude80 now.\n",       # real newlines
+    "# T\\n\\nShip it \\ud83d\\ude80 now.\\n",  # the whole body escaped
+])
+def test_write_wiki_page_decodes_an_escaped_emoji(vault, body):
+    """JSON spells an emoji as two escapes. Decoded one at a time they are two
+    halves that UTF-8 cannot store, and the write raised."""
+    assert wt.write_wiki_page(vault.path, "t", body) == {"written": "t.md"}
+    text = (vault.root / "wiki" / "t.md").read_text(encoding="utf-8")
+    assert text == "# T\n\nShip it \U0001F680 now.\n"
+
+
 def test_edit_wiki_page_gets_the_same_guard(vault):
     """Both write paths enter the vault through _decode_if_escaped, so neither
     can be the one that lets escaping back in."""

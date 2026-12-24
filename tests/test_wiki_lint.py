@@ -579,6 +579,13 @@ def test_apply_safe_fixes_decodes_escaped_text(vault):
     assert changes == ["vibe.md: decoded escaped text on 1 line"]
 
 
+def test_apply_safe_fixes_decodes_an_escaped_emoji(vault):
+    vault.page("x", "# X\n\nShip it \\ud83d\\ude80 now.\n")
+    wl.apply_safe_fixes(vault.path, wl._pages(vault.path))
+    text = (vault.root / "wiki" / "x.md").read_text(encoding="utf-8")
+    assert text == "# X\n\nShip it \U0001F680 now.\n"
+
+
 def test_apply_safe_fixes_reports_the_line_count(vault):
     vault.page("x", '# X\n\nA \\"one\\".\n\nB \\"two\\".\n')
     changes = wl.apply_safe_fixes(vault.path, wl._pages(vault.path))
