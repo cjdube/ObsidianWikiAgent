@@ -771,6 +771,27 @@ def _attempt(what: str, logger, run, tool: str) -> bool:
     return False
 
 
+def _run_until_written(writes: _WriteCounter, logger, **kwargs) -> str:
+    """run_agent for a stage whose write appends (stages 2 and 3).
+
+    After its write lands, the model takes one more turn to say it is done. If
+    that turn raises, the stage has still done its job, and a retry would add
+    the same material again in other words: edit_wiki_page only recognises text
+    that matches word for word, and append_log recognises nothing.
+    """
+    writes.count = 0
+    try:
+        return run_agent(logger=logger, **kwargs)
+    except budget.BudgetExceeded:
+        raise
+    except Exception as e:
+        if not writes:
+            raise
+        # INFO: nothing was lost, so this is not worth an alert.
+        logger.info(f"Model call failed after the write landed, not retrying: {e}")
+        return f"[stopped after the write landed: {e}]"
+
+
 def _plan_source(vault_path: str, filename: str, rules: str, logger) -> _Plan:
     """Stage 1: decide which pages this source should touch. Writes nothing."""
     plan = _Plan()
@@ -868,8 +889,9 @@ def _execute_unit(
     unit["action"] = "update" if exists else "create"
 
     def run(nudge: str) -> bool:
-        writes.count = 0
-        result = run_agent(
+        result = _run_until_written(
+            writes,
+            logger,
             system_prompt=rules + UNATTENDED_WRAPPER + wrapper,
             user_prompt=(
                 f"Source file to cite (plain text, never a wiki-link): "
@@ -887,7 +909,6 @@ def _execute_unit(
             dispatch=_execute_dispatch(
                 vault_path, filename, unit["name"], writes, exists
             ),
-            logger=logger,
             max_iterations=MAX_EXECUTE_ITERATIONS,
             think=False,
         )
@@ -946,8 +967,9 @@ def _write_log_entry(
     created, updated = _split_actions(done)
 
     def run(nudge: str) -> bool:
-        writes.count = 0
-        result = run_agent(
+        result = _run_until_written(
+            writes,
+            logger,
             system_prompt=rules + UNATTENDED_WRAPPER + LOG_WRAPPER,
             user_prompt=(
                 f"Source file ingested: '{filename}'\n"
@@ -958,7 +980,6 @@ def _write_log_entry(
             ),
             tools=LOG_TOOL_SCHEMAS,
             dispatch=_log_dispatch(vault_path, writes, _log_entry_date(filename)),
-            logger=logger,
             max_iterations=MAX_LOG_ITERATIONS,
             think=False,
         )

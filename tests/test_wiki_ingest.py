@@ -1392,15 +1392,18 @@ def test_a_landed_page_that_later_failed_is_not_reported_twice(vault, monkeypatc
                 raise budget.BudgetExceeded("run budget spent")
             seen.append(name)
             if len(seen) == 1:
-                # Landed, then the attempt died for an unrelated reason.
                 dispatch["write_wiki_page"](
                     name=name, content=f"# {name}\n\n**Summary**: covered\n"
                 )
-                raise RuntimeError("server dropped the connection")
-            return "answered without writing"
+            return "answered"
         return stages(**kwargs)
 
+    def broken_index(*args):
+        # Landed, then the attempt died for an unrelated reason.
+        raise RuntimeError("index.md is not readable")
+
     monkeypatch.setattr(wiki_ingest, "run_agent", flaky)
+    monkeypatch.setattr(wiki_ingest, "_file_planned_page", broken_index)
     vault.raw("one.md", subdir="daily-notes")
     summary = _summary(vault)
 
@@ -1411,6 +1414,50 @@ def test_a_landed_page_that_later_failed_is_not_reported_twice(vault, monkeypatc
     assert source.status == ABANDONED
     assert source.failed == ["alpha"]
     assert source.created == []
+
+
+@pytest.mark.parametrize("stage_tool", ["edit_wiki_page", "append_log"])
+def test_an_error_after_the_write_does_not_write_again(vault, monkeypatch, stage_tool):
+    """Both tools append, so a second conversation adds the material twice, and
+    in new words that edit_wiki_page's own already-there check cannot match."""
+    vault.page("alpha", "# Alpha\n\n**Summary**: s\n\n## Notes\n\n- old\n")
+    stages = _stages()
+    calls = []
+
+    def flaky(**kwargs):
+        if stage_tool not in kwargs["dispatch"]:
+            return stages(**kwargs)
+        calls.append(1)
+        text = f"- wording {len(calls)}"
+        args = ({"name": "alpha", "section": "Notes", "content": text}
+                if stage_tool == "edit_wiki_page" else {"entry": text})
+        kwargs["dispatch"][stage_tool](**args)
+        raise RuntimeError("HTTP 500 from model API")
+
+    monkeypatch.setattr(wiki_ingest, "run_agent", flaky)
+    vault.raw("one.md")
+
+    assert wiki_ingest.ingest_vault(vault.path, _Logger()) == 0
+    assert len(calls) == 1
+    assert get_ingested_sources(vault.path) == ["one.md"]
+
+
+def test_an_error_before_the_write_is_still_retried(vault, monkeypatch):
+    stages = _stages()
+    calls = []
+
+    def flaky(**kwargs):
+        if "write_wiki_page" in kwargs["dispatch"]:
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("HTTP 500 from model API")
+        return stages(**kwargs)
+
+    monkeypatch.setattr(wiki_ingest, "run_agent", flaky)
+    vault.raw("one.md")
+
+    assert wiki_ingest.ingest_vault(vault.path, _Logger()) == 0
+    assert len(calls) == 2
 
 
 def test_a_retried_attempt_logs_at_info_not_warning(caplog):
