@@ -398,6 +398,45 @@ def test_plan_keeps_the_name_of_a_page_that_already_has_a_space(vault):
     assert plan.names() == ["eight kindreds"]
 
 
+_WREN = "---\nproject: true\npath: LocalLLMAgent\n---\n\n# Wren\n"
+
+
+def test_a_new_page_named_after_a_projects_directory_goes_to_its_page(vault):
+    """The real 2026-09-11 plan, 50 minutes after local-llm-agent was merged into
+    wren. Both intents survive, and no intent links to the page that is gone."""
+    vault.page("wren", _WREN)
+    vault.page("obsidian-wiki-agent", "# Obsidian Wiki Agent\n")
+    plan = wiki_ingest._Plan()
+    wiki_ingest._plan_dispatch(vault.path, plan)["submit_plan"](pages=[
+        {"name": "obsidian-wiki-agent.md", "action": "update", "section": "Projects",
+         "intent": "Add links to [[local-llm-agent]] and [[x]]."},
+        {"name": "local-llm-agent.md", "action": "create", "intent": "Add A.", "section": "S"},
+        {"name": "wren", "action": "update", "intent": "Add B.", "section": "S"},
+    ])
+    assert [(p["name"], p["action"], p["intent"]) for p in plan.pages] == [
+        ("obsidian-wiki-agent", "update", "Add links to [[wren]] and [[x]]."),
+        ("wren", "update", "Add A. Add B."),
+    ]
+
+
+def test_an_existing_page_is_not_sent_to_the_project_page(vault):
+    vault.page("vibe-foundry-tech-advisory-llc", "---\npath: VibeFoundry\n---\n\n# V\n")
+    vault.page("vibe-foundry", "# Vibe Foundry\n")
+    assert _plan_for(vault, "a.md", ("vibe-foundry", "update")) == ["vibe-foundry"]
+
+
+def test_two_pages_claiming_one_project_redirect_nothing(vault):
+    vault.page("wren", _WREN)
+    vault.page("locallmaagent", _WREN)
+    assert _plan_for(vault, "a.md", ("local-llm-agent", "create")) == ["local-llm-agent"]
+
+
+def test_an_empty_project_path_matches_nothing(vault):
+    """garmin-vivoactive-6.md has one, with `repo:` or the fence on the next line."""
+    vault.page("garmin", "---\npath:\nrepo: a-b\n---\n\n# G\n")
+    assert _plan_for(vault, "a.md", ("repo-a-b", "create")) == ["repo-a-b"]
+
+
 def test_plan_defaults_an_unclear_action_to_update(vault):
     """Guessing 'update' costs a read of a page that may not exist, which comes
     back as a plain not-found. Guessing 'create' skips the read and overwrites a

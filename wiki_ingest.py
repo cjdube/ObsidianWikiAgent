@@ -53,6 +53,7 @@ from agent.run_summary import (
     SourceResult,
     write_run_note,
 )
+from agent.wiki_tools import _FRONTMATTER_RE
 from agent.wiki_tools import (
     CREATE_PAGE_TOOL_SCHEMAS,
     LOG_TOOL_SCHEMAS,
@@ -66,6 +67,7 @@ from agent.wiki_tools import (
     list_index_sections,
     list_raw_files,
     list_unsorted_raw_files,
+    list_wiki_pages,
     search_wiki_pages,
     mark_ingested,
     move_raw_file,
@@ -323,6 +325,26 @@ class _Plan:
         return [p["name"] for p in self.pages]
 
 
+_PROJECT_PATH = re.compile(r"^path:[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
+
+
+def _pages_by_project_path(vault_path: str) -> dict[str, list[str]]:
+    """Project pages keyed by the letters of their frontmatter `path:`.
+
+    A source names a project by its directory ('LocalLLMAgent'), which the
+    project's page name need not contain ('wren'), so a search for one cannot
+    find the other. On 2026-09-11 that recreated a page 50 minutes after it had
+    been merged away.
+    """
+    found: dict[str, list[str]] = {}
+    for name in list_wiki_pages(vault_path)["pages"]:
+        text = read_wiki_page(vault_path, name).get("content", "")
+        block = _FRONTMATTER_RE.match(text)
+        if block and (path := _PROJECT_PATH.search(block.group(0))):
+            found.setdefault(_letters(path.group(1)), []).append(name[:-3])
+    return found
+
+
 def _clean_plan_pages(vault_path: str, pages) -> list[dict]:
     """Keep the entries that are safe to act on, drop the rest silently.
 
@@ -332,14 +354,19 @@ def _clean_plan_pages(vault_path: str, pages) -> list[dict]:
     RESERVED check), but a plan that reaches stage 2 carrying it costs a whole
     conversation to find out.
 
-    Duplicates are dropped rather than merged: two entries for one page mean two
+    Two entries for one page become one, with both intents: two would mean two
     stage-2 conversations racing to replace the same file, and the second would
     overwrite the first with a version written without knowledge of it.
+
+    A new page named after a project's directory is that project's page, so the
+    entry goes there. Two pages claiming one project is a question for a person,
+    and the entry is left as planned.
     """
     if not isinstance(pages, list):
         return []
 
-    cleaned, seen = [], set()
+    cleaned, seen, renamed = [], {}, {}
+    projects = _pages_by_project_path(vault_path)
     for entry in pages:
         if not isinstance(entry, dict):
             continue
@@ -361,12 +388,19 @@ def _clean_plan_pages(vault_path: str, pages) -> list[dict]:
         stem = stem.lower()
         if f"{stem}.md".lower() in RESERVED:
             continue
-        if stem.lower() in seen:
-            continue
-        seen.add(stem.lower())
-
         action = str(entry.get("action") or "").strip().lower()
-        cleaned.append({
+        owners = projects.get(_letters(stem), [])
+        if len(owners) == 1 and not page_exists(vault_path, stem):
+            renamed[stem] = owners[0]
+            stem = owners[0]
+            action = "update"
+        intent = str(entry.get("intent") or "").strip()
+        if stem in seen:
+            if intent and intent not in seen[stem]["intent"]:
+                seen[stem]["intent"] = f"{seen[stem]['intent']} {intent}".strip()
+            continue
+
+        seen[stem] = {
             "name": stem,
             # Anything that is not clearly 'create' is treated as an update.
             # Guessing wrong toward 'update' is the safe direction: stage 2
@@ -374,9 +408,15 @@ def _clean_plan_pages(vault_path: str, pages) -> list[dict]:
             # exist returns a plain not-found the model can act on. Guessing
             # wrong toward 'create' skips the read and overwrites a real page.
             "action": "create" if action == "create" else "update",
-            "intent": str(entry.get("intent") or "").strip(),
+            "intent": intent,
             "section": str(entry.get("section") or "").strip(),
-        })
+        }
+        cleaned.append(seen[stem])
+    # Another entry's intent can ask for a link to the name that just went away.
+    for old, new in renamed.items():
+        link = re.compile(rf"\[\[{re.escape(old)}(?=[\]|#])", re.IGNORECASE)
+        for page in cleaned:
+            page["intent"] = link.sub(f"[[{new}", page["intent"])
     return cleaned[:MAX_PLANNED_PAGES]
 
 
