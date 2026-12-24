@@ -1434,6 +1434,10 @@ def append_log(vault_path: str, entry: str, date_str: str = "") -> dict:
     path = wiki_dir / "log.md"
     body = _LOG_ENTRY_PREFIX.sub("", entry.strip()).strip()
     line = f"- {date_str or date.today().isoformat()}: {body}"
+    # An entry added by hand can lack its newline (2026-12-23), and the next one
+    # would then land on the same line.
+    if path.is_file() and path.read_bytes()[-1:] not in (b"", b"\n"):
+        line = "\n" + line
     with path.open("a", encoding="utf-8") as f:
         f.write(line + "\n")
     return {"appended": True}

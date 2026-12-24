@@ -1273,6 +1273,15 @@ def test_append_log_takes_the_date_off_an_entry_that_carries_one(vault):
     assert "2025-05-22" not in log
 
 
+def test_append_log_starts_a_new_line_after_a_hand_edit(vault):
+    log = vault.root / "wiki" / "log.md"
+    log.write_text("- 2026-09-04: added by hand, no newline", encoding="utf-8")
+    wt.append_log(vault.path, "ingested src.md", "2026-09-05")
+    assert log.read_text(encoding="utf-8") == (
+        "- 2026-09-04: added by hand, no newline\n- 2026-09-05: ingested src.md\n"
+    )
+
+
 def test_append_log_dates_itself_when_no_date_is_given(vault):
     """The hand-edit path calls this with an entry and nothing else."""
     wt.append_log(vault.path, "ingested src.md")
