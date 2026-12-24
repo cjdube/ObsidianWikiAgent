@@ -349,6 +349,7 @@ on (0.3s each), and #20068 was closed on 2026-12-07.
 | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | 0.40.19 | 1,156 | stopped at 438 pages (~41) | not reached | budget stop at 300 |
 | 2026-12-06 | 0.40.19 | 1,186 | 226.2 min (11.44) | 15.3 min, 9 iterations to 40% fill | 241.5 min |
+| 2026-12-20 | 0.40.25 | 1,280 | 224.2 min (10.51) | 22.7 min, 15 iterations to 58% fill | 247.0 min |
 
 The 2026-12-06 judgment pass had no `ReadTimeout`, so the 2026-11-22 iteration-9
 stall did not come back at a similar fill. Its cause is still not known. Redo the
@@ -378,14 +379,22 @@ no judgment pass. Until 2026-12-17 this file said 0.40.21 fixed the fault.
 | 2026-11-29 | 0.40.19 | 16.7 GiB | 439 of 439 calls |
 | 2026-12-06 | 0.40.19 | 31.5 GiB | 10 of 1,188 calls |
 | 2026-12-13 | 0.40.22 | 23.7 GiB | 7 in the first hour, then every call |
+| 2026-12-20 | 0.40.25 | 28.7 GiB | 6 of 1,295 calls |
 
-Low free memory fits all three runs. It is a lead, not a finding: nobody has
+Low free memory fits all four runs. It is a lead, not a finding: nobody has
 reproduced it. Read the `system memory` line at 22:00 in `server*.log` before
 blaming a version. Four short identical calls do not test this, because on
 2026-12-13 the cache worked for an hour first.
 
 The vault also grew 1,186 to 1,237 pages in those seven days, 7.3 a day, so the
 1,330-page limit above falls near **2026-12-26**, not 2027-01-02.
+
+**The limit is a range, 1,330 to 1,450 pages (2026-12-24).** The 2026-12-20 run
+finished with 53 min left. Its sweep took 10.51s a page, and that speed fills the
+budget at about 1,450 pages. The 11.44s of 2026-12-06 gives 1,330. The vault had
+1,297 pages on 2026-12-23 and grew 6.1 a day in the week to 2026-12-20, so the low
+end falls near 2026-12-29 and the high end near 2027-01-17. Both assume a
+45 min judgment pass and a working cache.
 
 **The sweep page ceiling is 150s, not 120s, since 2026-10-16.** The 807-page
 run of 2026-10-11 had two pages near 120s, and both finished normally. They are
