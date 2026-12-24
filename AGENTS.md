@@ -13,6 +13,7 @@ Repository-specific guidance for coding agents. The working method below belongs
 
 - Evidence: Treat logs and dated notes as leads. A report must describe the code as it is now, not as a log described it. Give the date of any evidence you cite.
 - Environment: Run project commands through `.venv/bin/python`; run the suite with `.venv/bin/pytest`. The system Python may be too old.
+- Live code: Installed launchd jobs run this working tree, so a saved edit is live on the next run, committed or not. Before you edit a file that a job imports, check the job times. If a run is due or in progress, wait for it to finish.
 - Measurement: Every performance claim needs a named before/after number, and that number must point to one change.
 - Instructions: Write steps that run top to bottom with no reordering. Do not go silent during long work; say what you have found so far. A checkpoint may carry leads you have not confirmed yet, as long as it says they are unconfirmed.
 - Git: When the user explicitly asks for a commit or push, work directly on `main` and do not create a branch or pull request unless requested. Make each commit revertible on its own, and say why in the body.
